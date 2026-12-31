@@ -1,0 +1,333 @@
+<!doctype html>
+<!-- 三种拍卖布局，?variant=A/B/C。本地设计稿，仅使用内存样例。 -->
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>岸上画廊 · 油画拍卖 | UI 原型</title>
+<script>
+if (['127.0.0.1','localhost'].includes(location.hostname) && location.port==='8765' && !location.search && location.pathname==='/') {
+  location.replace('http://127.0.0.1:8768/' + location.hash)
+}
+</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf8f3;color:#272720;font:15px/1.6 "Microsoft YaHei",sans-serif;--ink:#733624}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding:18px 5%;border-bottom:1px solid #dad5cb}strong,h1,h2,b{font-family:Georgia,"Songti SC",SimSun,serif}strong{font-size:26px;letter-spacing:2px}
+button,select,input{color:inherit;font:inherit;cursor:pointer;border:0;background:transparent;padding:10px}button:hover,.active{color:var(--ink);text-decoration:underline;text-underline-offset:7px}
+main{width:90%;max-width:1460px;margin:32px auto 120px}
+h1{font-size:clamp(28px,4vw,56px);margin:6px 0 22px;font-weight:500}h2{font-size:28px;margin:10px 0}small,summary{color:#716959;letter-spacing:1px}em{font-style:normal;color:var(--ink);font-weight:bold}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}article{min-width:0;border-bottom:1px solid #d7d1c5;padding-bottom:18px}
+img{display:block;width:100%;height:clamp(190px,23vw,420px);object-fit:contain;background:#eeeae1;cursor:zoom-in}
+b,time{font-size:clamp(20px,2vw,32px);font-variant-numeric:tabular-nums}time{font-family:monospace}
+.cta{background:var(--ink);color:white;padding:13px 22px;width:100%;margin-top:15px;border-radius:3px}.cta:hover{color:white}.cta:disabled{opacity:.55}
+.split{display:grid;grid-template-columns:1.7fr 1fr;gap:5vw}.split img{height:62vh}.split aside{align-self:center}
+.line{display:grid;grid-template-columns:120px 2fr 1.3fr 1fr 1fr;align-items:center;gap:20px;padding:16px 0;border-top:1px solid #cdc7bb}.line img{height:90px}.line .cta{margin:0}
+.B{background:#f2f1ec;--ink:#164e42}.C{background:#201f1c;color:#faf7ed;--ink:#eab87d}.C small,.C summary{color:#cec4b7}.C img{background:#171614}.C .cta{color:#241c14}
+footer{position:fixed;bottom:13px;left:50%;transform:translateX(-50%);border-radius:40px;background:#222;color:white;padding:2px 10px;box-shadow:0 3px 24px #0003;white-space:nowrap;flex-wrap:nowrap;gap:4px;font-size:13px}footer button:hover{color:#ffe2aa}footer option{color:black}
+dialog{width:min(94%,460px);border:0;background:#faf8f3;color:#28251e;padding:26px;--ink:#733624}dialog::backdrop{background:#151411aa}dialog img{height:130px}input{width:100%;border:1px solid #a99e8e;font-size:22px}dialog:has(.zoom){width:96%;max-width:96%}.zoom{height:78vh;cursor:zoom-out}summary{cursor:pointer;padding:14px 0}
+@media(max-width:760px){header{padding:10px 4%;gap:2px}nav{gap:2px}nav button{padding:7px;font-size:14px}main{margin-top:18px}.grid,.split{grid-template-columns:1fr;gap:18px}.split img,img{height:34vh}.line{grid-template-columns:80px 1fr auto;gap:8px}.line img{height:68px}.line h2{font-size:18px}.line time{grid-column:1/3}.line .cta{padding:10px}.split .cta{position:sticky;bottom:74px}dialog{margin:auto auto 0}footer{font-size:12px}footer button,footer select{padding:9px 6px}}
+#auth input{font-size:16px;margin:5px 0 14px;background:white;cursor:text;border-radius:4px}
+#auth h2{margin-bottom:22px}#auth button:not(.cta){color:#733624;padding:10px 0}#problem{color:#992d20}
+#userbar button{font-size:14px}#nick,#greeting,#email{overflow-wrap:anywhere}
+@media(max-width:760px){nav{order:2;width:100%}#userbar button{padding:6px}}
+body{--rule:#89785b45;--paper:#ece8de;--dim:#726957}
+body.C,.wall{--rule:#ffffff35;--paper:#302f29;--dim:#d6cbb9}
+header{padding:16px 5%;border-color:var(--rule)}
+strong{font-size:21px;line-height:1.3}strong i{font:italic 28px Georgia;letter-spacing:0}
+nav{gap:24px}nav button,.link{padding:9px 0}
+main{margin-top:36px;width:89%}
+.mast{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.mast h1{font-size:clamp(30px,3.2vw,54px);margin:8px 0 0;line-height:1.25}
+.eyebrow{font:12px Georgia;letter-spacing:2px;color:var(--dim)}
+.live{display:inline-flex;gap:8px;align-items:center;color:var(--ink);font-weight:bold}
+.live:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.grid{gap:2.3vw}.grid article{border:0}.grid img,.split section>img{background:var(--paper);padding:1.45vw;box-shadow:inset 0 1px 5px #00000008}
+.grid h2{font-size:25px;margin:3px 0 12px}.grid b,.grid time{font-size:clamp(19px,1.65vw,28px)}
+.metrics{display:grid;grid-template-columns:1fr auto;align-items:center;padding:14px 0 8px;border-top:1px solid var(--rule)}
+.metrics b,.metrics time{display:block;line-height:1.4}
+time{font-family:Consolas,monospace;color:var(--ink)}
+.quiet{font-size:13px;color:var(--dim)}.right{text-align:right}
+.grid .cta{border:1px solid var(--rule);background:transparent;color:inherit;margin-top:18px;padding:11px}
+.grid .cta:hover{background:var(--ink);color:white}.C .grid .cta:hover{color:#221d15}
+.split aside{min-width:0;align-self:start}.split h2{font-size:34px}
+.split details,.entry{border-bottom:1px solid var(--rule);padding:7px 0}
+.split .cta{margin-bottom:14px}.split section{min-width:0}
+dialog{border-radius:8px;padding:24px;max-height:94dvh;overflow:auto}
+dialog small,dialog summary,dialog .quiet{color:#70634f}
+dialog .cta{color:white!important}dialog input{font-size:16px;background:white;cursor:text}
+.paper{padding:14px 16px;background:var(--paper);margin:14px 0;overflow-wrap:anywhere}
+dialog .paper{background:#eeeae1}
+.warn,[role=alert]{color:#a23524}.notice{border-left:3px solid var(--ink);padding:10px 14px;background:var(--paper);margin:12px 0}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.toolbar button,.outline{border:1px solid var(--rule);border-radius:4px;padding:9px 14px}
+.toolbar .active{background:var(--ink);color:#fff;text-decoration:none}
+.summary{display:flex;gap:24px;flex-wrap:wrap;padding:15px 0}
+.summary span{display:grid;gap:2px}
+.wall{background:#201f1c;color:#faf7ed;--ink:#eab87d}
+.wall header{display:none}.wall main{margin:0 auto;width:94%;max-width:none;padding:2vh 0 82px}
+.wall small{color:#ddd5c8}.wall .mast h1{font-size:2.2vw}.wall .mast{margin:0 0 2vh}
+.wall .grid img{height:45vh;padding:0}.wall .grid h2{font-size:2vw}
+.wall .metrics b,.wall .metrics time{font-size:2.6vw}.wall .split img{height:72vh}
+.wall .split h2{font-size:3vw}.wall .split b,.wall .split time{font-size:3.6vw}
+.wall .split .row{font-size:1.5vw}.wall .grid article{padding:0}
+.wall .grid .metrics{padding:6px 0}.wall .grid button{padding:5px}
+.wall main:fullscreen{background:#201f1c;padding:3vw;overflow:auto}
+.wall main:fullscreen .mast button{display:none}
+.wall time.urgent,time.urgent{font-size:clamp(26px,3.3vw,64px);color:#b73826}
+.wall time.urgent,.C time.urgent{color:#ff8a78}
+footer{z-index:4}footer select{max-width:110px}
+@media(max-width:920px){
+ .grid{gap:14px}.grid h2{font-size:21px}.grid small{letter-spacing:0}
+ .grid .metrics{gap:4px}.line{gap:9px}.line b{font-size:17px}
+}
+@media(max-width:760px){
+ main{width:92%;margin-top:24px}header{row-gap:8px}nav{gap:0}nav button{font-size:13px}
+ strong{font-size:17px}strong i{font-size:22px}#userbar{max-width:62%}
+ .mast{gap:10px;margin-bottom:18px}.grid img,.split section>img{padding:13px}
+ .grid b,.grid time{font-size:24px}.grid h2{font-size:24px}
+ .split aside{display:flex;flex-direction:column}.split aside>.cta{order:9;bottom:76px;box-shadow:0 0 0 5px #faf8f3}
+ .split aside>.cta{order:initial}.split aside{display:block}.split h2{font-size:28px}
+ .line{grid-template-columns:64px minmax(0,1fr) auto}.line small{font-size:11px;letter-spacing:0}.line .cta{padding:9px}
+ .wall .grid img{height:32vh}.wall .grid h2,.wall .split h2{font-size:24px}
+ .wall .metrics b,.wall .metrics time,.wall .split b,.wall .split time{font-size:24px}
+ .wall .split .row,.wall .mast h1{font-size:18px}.wall .split img{height:36vh}
+ dialog{padding:18px;max-height:96dvh}.toolbar{gap:6px}.toolbar button{font-size:14px;padding:8px}
+ footer{max-width:98vw;gap:0}footer select{max-width:88px}
+}
+.line time{font-size:clamp(16px,1.55vw,26px)}.C .toolbar .active{color:#211c15}
+@media(max-width:760px){.line time{font-size:19px}.line h2{margin:0}.line .cta{margin:0}.split section>img{height:29vh}.split aside>.cta{position:sticky;bottom:74px}}
+.qr-space{width:68px;height:68px;display:grid;place-content:center;background:#fff;color:#201f1c;text-align:center;font-size:12px;border:3px double #877b69}
+.wall aside .qr-space{width:118px;height:118px}
+.wall article>.row{margin-top:6px}.wall .grid img{height:37vh}
+.wall .grid h2{margin-bottom:3px}.wall .grid article>br{display:none}
+.wall .grid .metrics{padding:3px 0}
+.grid article>br{display:none}.grid article>small:first-of-type{display:block;margin-top:16px}
+.wall .grid article>small:first-of-type{margin-top:5px}
+@media(min-width:761px) and (max-height:820px){.wall .grid img{height:33vh}.wall .mast{margin-bottom:10px}}
+@media(max-width:760px){.split section>img{height:30vh}.split section .row{margin:4px 0}.split aside h2{margin:2px 0}.split aside>.cta{bottom:72px}.wall .grid img{height:30vh}}
+</style>
+<header><strong>岸上 <i>Rive</i></strong><nav id="menu"></nav><div id="userbar"></div></header>
+<main id="page"></main><dialog id="box"></dialog>
+<footer><button onclick="shift(-1)" aria-label="上一版">←</button><span id="label"></span><button onclick="shift(1)" aria-label="下一版">→</button>
+<select id="mode" aria-label="状态" onchange="changeScene()"><option>竞价中</option><option>预览</option><option>断线</option><option>已截拍</option><option>核对出价</option><option>出价失败</option><option>最后十秒</option></select></footer>
+<script>
+const $=id=>document.getElementById(id),page=$('page'),box=$('box'),mode=$('mode')
+const lots=['河岸暮色','橄榄林','旧靴'].map((name,i)=>({name,img:'DT194'+(5+i)+'.jpg',artist:['乔治·修拉','文森特·梵高','文森特·梵高'][i],price:[1200,2400,800][i],who:['青松','北辰','六月'][i],end:Date.now()+[152,110,175][i]*1000}))
+const params=new URL(location.href).searchParams
+let v=['A','B','C'].includes(params.get('variant'))?params.get('variant'):'A'
+let tab=({host:2,screen:3,lot:4})[params.get('view')]||0,k=1,spotlight=-1
+let liveOnly=false,paused=false
+let sequence=[0,1,2]
+function changeScene(){
+ if(mode.selectedIndex===6)lots[0].end=Date.now()+10000
+ if(!mode.selectedIndex)lots.forEach((l,i)=>l.end=Date.now()+[152,110,175][i]*1000)
+ render()
+}
+function running(i){return [0,6].includes(mode.selectedIndex)&&left(i)>0}
+function finished(i){return mode.selectedIndex===3||(!left(i)&&[0,6].includes(mode.selectedIndex))}
+function result(i){return finished(i)?(i===2&&!lots[i].owner?'流拍':'已成交'):''}
+function stateLabel(i){return result(i)||(['','等待开拍','连接中断','','核对出价中','出价未成功',''][mode.selectedIndex])}
+function restore(){mode.selectedIndex=0;render()}
+function banner(){
+ const hints=['','预览中 · 开拍后即可出价','连接已中断，当前显示上次同步的价格。重连后将核对出价。','','正在核对上一笔出价，请勿重复提交。','出价失败，当前价格已更新，请重新核对金额。','']
+ const n=mode.selectedIndex
+ return hints[n]?'<div class="notice" role="status">'+hints[n]+([2,4,5].includes(n)?'<button onclick="restore()">再试一次 ↗</button>':'')+'</div>':''
+}
+const money=n=>'CA$'+n.toLocaleString('en-CA'),left=i=>Math.max(0,Math.ceil((lots[i].end-Date.now())/1000))
+function shift(d){v='ABC'[('ABC'.indexOf(v)+d+3)%3];let url=new URL(location.href);url.searchParams.set('variant',v);history.replaceState(null,'',url);if(tab===4)tab=0;render()}
+onkeydown=e=>{if(!box.open&&!e.target.matches('input,textarea,select,[contenteditable]')&&['ArrowLeft','ArrowRight'].includes(e.key))shift(e.key==='ArrowLeft'?-1:1)}
+function show(t,i=k){if(t===1&&!buyer)return login(false,()=>show(1));tab=t;k=i;render();scrollTo(0,0)}
+function pop(html){box.innerHTML='<div class="row"><small>岸上画廊</small><button onclick="box.close()">关闭 ×</button></div>'+html;box.showModal()}
+function pic(i){return '<img src="'+lots[i].img+'" alt="'+lots[i].name+'" onclick="zoom('+i+')">'}
+function zoom(i){pop('<img class="zoom" src="'+lots[i].img+'" onclick="box.close()"><div class="row" id="zoomInfo">'+lots[i].name+' · '+money(lots[i].price)+'　<time data-i="'+i+'"></time>'+(tab===3?'':action(i))+'</div><button onclick="zoomInfo.hidden=!zoomInfo.hidden;zoomInfo.style.display=zoomInfo.hidden?\'none\':\'flex\'">显示 / 隐藏竞价信息</button>');tick()}
+function info(i){let l=lots[i];return '<small>LOT 00'+(i+1)+'　/　'+l.artist+'</small><h2>'+l.name+'</h2>'}
+function price(i){
+ const l=lots[i],status=result(i)
+ const caption=status==='流拍'||mode.selectedIndex===1?'起拍价':status?'成交价':'当前最高价'
+ return `<div class="metrics"><div><div class="quiet">${caption}</div><b>${money(l.price)}</b></div>
+ <div class="right"><div class="quiet">${status?'结果':'剩余时间'}</div><time data-i="${i}"></time></div></div>
+ <span class="quiet">${status==='流拍'?'无人出价':mode.selectedIndex===1?'等待开拍':l.who+(status?' 中标':' 领先')}${status?'':'　·　最低加价 CA$50'}</span>`
+}
+function action(i){return '<button class="cta" data-bid="'+i+'" onclick="bid('+i+')">出价</button>'}
+function tile(i){return '<article>'+pic(i)+'<br>'+info(i)+price(i)+(tab===3?'<div class="row"><span class="qr-space">二维码<br>预留位</span><button onclick="stepArt('+i+')">单幅特写 ↗</button></div>':'<button class="cta" onclick="show(4,'+i+')">查看作品 ↗</button>')+'</article>'}
+function detail(i){let l=lots[i];return '<div class="split"><section>'+pic(i)+'<p class="row"><button onclick="stepArt('+adjacent(i,-1)+')">← 上一幅</button><button onclick="zoom('+i+')">放大看画</button><button onclick="stepArt('+adjacent(i,1)+')">下一幅 →</button></p></section><aside>'+info(i)+price(i)+(tab===3?'<div class="qr-space">二维码预留位</div><button onclick="spotlight=-1;render()">返回总览</button>':action(i))+'<details open><summary>出价记录</summary>'+[l.who,'山雀','河谷'].map((n,j)=>'<div class="row">'+n+'<span>'+money(l.price-j*50)+'</span></div>').join('')+'<button onclick="historyList('+i+')">全部出价 ↗</button></details><details><summary>作品资料与竞价规则</summary><p>画家 · '+l.artist+'　<button onclick="artistInfo('+i+')">画家介绍 ↗</button></p>布面油画 · 60 × 45 cm<br>最后 3 分钟内有效出价，该画重新计时 3 分钟。出价不可撤回。含税自提，免佣金。</details></aside></div>'}
+function line(i){return '<section class="line">'+pic(i)+'<div>'+info(i)+'<small>'+(result(i)==='流拍'?'无人出价':lots[i].who+' · '+(result(i)||'领先'))+'</small></div><b>'+money(lots[i].price)+'</b><time data-i="'+i+'"></time>'+(tab===2?'<button class="cta" onclick="spotlight='+i+';show(3,'+i+')">特写</button>':'<button class="cta" onclick="show(4,'+i+')">看画出价</button>')+'</section>'}
+function historyList(i){pop(info(i)+[lots[i].who,'山雀','河谷','初夏','石榴'].map((n,j)=>'<div class="row entry">'+n+' <small>14:0'+(5-j)+':12</small><span>'+money(lots[i].price-j*50)+'</span></div>').join(''))}
+function artistInfo(i){pop('<h2>'+lots[i].artist+'</h2>'+(i?'荷兰画家，善用富有方向感的笔触塑造画面。':'法国画家，通过并置色点表现光线和空间。'))}
+function mast(){
+ return `<div class="mast"><div><div class="eyebrow">RIVE　 /　 OIL PAINTINGS　 /　 Nº 01</div><h1>光与原野 · 油画专场</h1></div>
+ <div class="right"><span class="live">${lots.every((_,i)=>finished(i))?'全场结束':mode.value}</span>　03 件作品<div class="quiet">加元 CAD　·　含税自取　·　免佣金</div></div></div>`
+}
+function gallery(ids){return '<div class="grid">'+ids.map(tile).join('')+'</div>'}
+function stepArt(i){if(tab===3){spotlight=i;render()}else show(4,i)}
+function adjacent(i,d){return sequence[(sequence.indexOf(i)+d+sequence.length)%sequence.length]}
+function wallView(){
+ const controls='<div class="row"><button onclick="if(document.fullscreenElement)document.exitFullscreen();show(0)">← 离开大屏</button><button onclick="spotlight=-1;render()">全部作品</button><button onclick="page.requestFullscreen()">全屏展示 ↗</button></div>'
+ return controls+mast()+(spotlight<0?gallery(sequence):detail(spotlight))
+}
+function hostView(){
+ const count=s=>lots.filter((_,i)=>result(i)===s).length
+ return `<small>主办方　/　光与原野</small><h1>拍卖控制台</h1>
+ <div class="toolbar"><button onclick="studio()">作品库</button><button onclick="preview()">场次设置</button><button onclick="ledger()">订单核对</button><button onclick="show(3)">大屏总览 ↗</button></div>
+ <div class="summary">${['未截拍','已成交','流拍'].map((s,j)=>'<span>'+s+'<b>'+count(j?s:'')+'</b></span>').join('')}<span>大屏画面<b>${spotlight<0?'总览':lots[spotlight].name}</b></span></div>
+ <div class="toolbar"><button onclick="paused=!paused;render()">${paused?'继续轮播':'暂停轮播'}</button><button onclick="spotlight=(spotlight+1)%3;render()">下一幅 →</button><button onclick="spotlight=-1;render()">恢复总览</button></div>
+ ${lots.map((l,i)=>line(i)+(running(i)&&left(i)<=10?'<div class="notice">'+l.name+' 即将截拍</div>':'')).join('')}
+ <p>提前结束会同时截拍所有仍在竞价的作品。</p><button class="outline" onclick="stopDialog()" ${!lots.some((_,i)=>running(i))?'disabled':''}>提前结束全场</button>`
+}
+function stopDialog(){
+ pop('<h2>提前结束全场？</h2>'+lots.map((l,i)=>running(i)?'<p>'+l.name+' · '+l.who+' · '+money(l.price)+'</p>':'').join('')+'<button autofocus onclick="box.close()">继续拍卖</button><button class="cta" onclick="endAll()">确认立即截拍</button>')
+}
+function render(){
+$('userbar').innerHTML=buyer?'<button onclick="account()">你好，<span id="nick"></span> · 我的账户 ▾</button>':'<button onclick="login()">你好，请登录</button>│<button onclick="login(true)">免费注册</button>'
+if(buyer)$('nick').textContent=buyer.name
+document.body.className=tab===3?"wall":v;$('label').textContent=v+' · '+({A:'画廊',B:'竞价表',C:'聚光'}[v])
+$('menu').innerHTML=['本场作品','我的竞价','主办方样稿','大屏'].map((n,i)=>'<button class="'+(tab===i?'active':'')+'" onclick="show('+i+')">'+n+'</button>').join('')
+let ids=sequence,title=mast()
+if(liveOnly&&v!=='C')ids=ids.filter(i=>running(i))
+if(v!=='C')title+='<div class="toolbar"><button class="'+(!liveOnly?'active':'')+'" onclick="liveOnly=false;render()">全部作品</button><button class="'+(liveOnly?'active':'')+'" onclick="liveOnly=true;render()">仅竞价中</button></div>'+(ids.length?'':'当前没有可竞价的作品。')
+page.innerHTML=tab===4?'<button onclick="show(0)">← 本场全部作品</button>'+detail(k):
+tab===1?'<h1>我的竞价</h1><div class="toolbar"><button onclick="orders()">我的订单</button><button onclick="card()">付款方式</button></div>'+ids.filter(i=>mine(i)).map(i=>info(i)+price(i)+'<p>我的出价 '+money(mine(i))+'</p>').join('')+(ids.some(i=>mine(i))?'':'暂时没有出价记录。<button onclick="show(0)">浏览作品 →</button>'):
+tab===2?hostView():
+tab===3?wallView():
+v==='A'?title+'<div class="grid">'+ids.map(tile).join('')+'</div>':
+v==='B'?title+ids.map(line).join(''):title+detail(k)
+page.insertAdjacentHTML('afterbegin',banner())
+if(tab===4||tab===0&&v==='C'){
+ const img=page.querySelector('.split section img')
+ let startX
+ img.ontouchstart=e=>startX=e.touches.length===1?e.touches[0].clientX:null
+ img.ontouchend=e=>{const d=e.changedTouches[0].clientX-startX;if(startX!==null&&Math.abs(d)>60)show(4,(k+(d<0?1:2))%3)}
+}
+tick()}
+let buyer=null
+const mine=i=>buyer&&lots[i].owner===buyer.email?lots[i].price:null
+async function api(path,data){
+ if(location.protocol==='file:')throw Error('请先运行 python accounts.py，再打开 http://127.0.0.1:8765')
+ const response=await fetch('/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'})
+ if(!response.headers.get('Content-Type')?.includes('application/json'))throw Error('账户服务暂不可用')
+ const result=await response.json()
+ if(!response.ok)throw Error(result.error||'请稍后重试')
+ return result
+}
+function setBuyer(user){
+ if(user?.email!==buyer?.email)last4=1234
+ buyer=user
+ if(!buyer&&tab===1)tab=0
+ render()
+}
+function login(register=false,done=()=>{}){
+ if(location.protocol==='file:')return pop('请在项目目录运行 python accounts.py，然后打开 <a href="http://127.0.0.1:8765">岸上画廊</a> 登录。')
+ pop(`<form id="auth"><small>RIVE　/　藏家账户</small><h2>${register?'创建账户':'欢迎回来'}</h2>
+ ${register?'<label>公开昵称<input name="name" maxlength="24" required autocomplete="nickname"></label>':''}
+ ${location.hostname==='127.0.0.1'&&location.port==='8765'?'<a href="http://127.0.0.1:8768/#admin">管理员登录（admin）</a>':''}
+ <label>电子邮箱<input type="email" name="email" autocomplete="username" required maxlength="254" placeholder="you@example.com"></label>
+ <label>密码<input name="password" type="password" autocomplete="${register?'new':'current'}-password" required minlength="8" maxlength="128" placeholder="至少 8 位"></label>
+ <button type="button" id="reveal">显示密码</button><div role="alert" id="problem"></div>
+ <button class="cta" type="submit">${register?'注册并登录':'登录'}</button>
+ <button type="button" id="swap">${register?'已有账户？去登录':'新藏家？免费注册'}</button></form>`)
+ const form=$('auth'),pwd=form.elements.namedItem('password')
+ $('reveal').onclick=e=>{pwd.type=pwd.type==='password'?'text':'password';e.target.textContent=pwd.type==='text'?'隐藏密码':'显示密码'}
+ $('swap').onclick=()=>{const email=form.elements.namedItem('email').value;login(!register,done);$('auth').elements.namedItem('email').value=email}
+ form.querySelector('input').focus()
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const submit=form.querySelector('.cta')
+  submit.disabled=true
+  try{
+   const user=await api(register?'register':'login',Object.fromEntries(new FormData(form)))
+   setBuyer(user)
+   if(box.open&&form.isConnected){box.close();done()}
+  }catch(err){form.querySelector('[role=alert]').textContent=err.message}
+  finally{submit.disabled=false}
+ }
+}
+function account(){
+ if(!buyer)return login()
+ pop('<h2 id="greeting"></h2><p id="email"></p><button onclick="box.close();show(1)">我的竞价</button><button onclick="orders()">我的订单</button><button onclick="card()">付款方式</button><hr><button id="exit">退出登录</button><p role="alert"></p>')
+ $('greeting').textContent=buyer.name
+ $('email').textContent=buyer.email
+ $('exit').onclick=async()=>{try{await api('logout',{});box.close();setBuyer(null)}catch(err){box.querySelector('[role=alert]').textContent=err.message}}
+}
+async function verifyBuyer(){
+ try{
+  const user=await api('me')
+  if(user&&user.email===buyer?.email)return true
+  setBuyer(user);pop('登录状态已变化，请重新核对账户后出价。')
+ }catch(err){pop('无法核对登录状态，请检查账户服务。')}
+ return false
+}
+if(location.protocol!=='file:')api('me').then(setBuyer).catch(()=>pop('无法读取账户，请检查账户服务。'))
+function card(){
+ pop(`<h2>付款方式</h2><small>付款验证样稿 · 使用示例卡</small><div class="paper">当前尾号 ${last4}　→　Mastercard •• 5678</div><p>更换后，所有尚未截拍的作品将使用新卡。中标时立即扣取全款。</p><label><input type="checkbox" style="width:auto" onchange="$('bindCard').disabled=!this.checked"> 我同意中标自动扣款及取消规则</label><button disabled class="cta" id="bindCard" onclick="last4=5678;pop('验证成功 · Mastercard •• 5678')">确认验证</button><button onclick="pop('验证失败，请重新选择付款方式。<button class=cta onclick=card()>重新验证</button>')">查看验证失败</button>`)
+}
+let last4=1234
+function endAll(){box.close();mode.selectedIndex=3;render()}
+function bid(i){if(!buyer)return login(false,()=>{show(4,i);if(!mode.selectedIndex&&left(i))bid(i)});if(!running(i))return render();k=i;let l=lots[i],min=l.price+50;pop(pic(i)+info(i)+'<time data-i="'+i+'"></time><p>最低 '+money(min)+' <button onclick="setPrice('+min+')">使用最低价</button></p><input aria-label="出价金额" type=number min='+min+' value='+Math.max(min,Math.ceil(l.price*1.1))+' oninput="quote()"><div class="paper" id="terms"></div><button class="cta" id="confirmBid" onclick="submitBid('+i+')"></button>');quote()}
+function setPrice(n){box.querySelector('input').value=n;quote()}
+function quote(){let a=box.querySelector('input'),n=a.valueAsNumber;$('confirmBid').disabled=!running(k)||!a.checkValidity()||!n;$('terms').textContent=$('confirmBid').disabled?'请输入满足最低价的整数金额':'中标立即扣款 '+money(n)+' · 卡尾号 '+last4+'。成交后 24 小时内且取画前取消，收取 '+money(n/10)+'，退回 '+money(n*.9)+'。';$('confirmBid').textContent='确认出价 '+(n?money(n):'')}
+async function submitBid(i){if(!await verifyBuyer())return;if(!box.open||!$("confirmBid")||$("confirmBid").disabled||!running(i))return tick();let l=lots[i];l.owner=buyer.email;l.price=box.querySelector('input').valueAsNumber;l.who=buyer.name;l.end=Date.now()+180000;box.close();render();page.insertAdjacentHTML('afterbegin','<div class="notice" role="status">出价成功 · '+money(l.price)+'　已延时至 '+new Date(l.end).toLocaleTimeString('zh-CN',{hour12:false})+'</div>')}
+const stages=['扣款核对中','已付款','扣款失败','付款逾期','退款处理中','退款失败','已退款','已提取']
+function orders(){pop('<h2>我的订单</h2><small>逐幅核对 · 界面样例</small>'+lots.map((l,i)=>`<button class="row entry" style="width:100%" onclick="orderView(${i},${i+1})"><img style="width:72px;height:60px" src="${l.img}" alt="">${l.name}　${stages[i+1]}<span>${money(l.price)} ↗</span></button>`).join(''))}
+function orderView(i,s){
+ const n=lots[i].price
+ const messages=['核对中，请勿重复支付。','已付全款 · 自取前还可取消 12 小时。','剩余 12:00:00 补款，期间暂停新出价。其他作品仍独立结算。','补款期已结束。违约金应收 '+money(n/10)+'。','款项将退回原付款方式。','请联系主办方核对退款记录。','已原路退回 '+money(n*.9)+'，扣除 '+money(n/10)+'。','已交付，取消入口已关闭。']
+ pop(`<small>订单样稿　/　已成交</small>${info(i)}${pic(i)}<div class="row entry">成交价<b>${money(n)}</b></div>
+ <div class="paper"><strong>${stages[s]}</strong><p>${messages[s]}</p></div>
+ ${s===1?'<button class="outline" onclick="cancelView('+i+',false)">申请取消</button>':''}
+ ${s===2?'<button onclick="card()">更换付款方式</button><button class="cta" onclick="orderView('+i+',0)">补付全款 '+money(n)+'</button>':''}
+ <p><label>查看订单状态<select onchange="orderView(${i},this.selectedIndex)">${stages.map((a,j)=>'<option '+(j===s?'selected':'')+'>'+a+'</option>').join('')}</select></label></p><button onclick="orders()">← 我的订单</button>`)
+}
+function cancelView(i,third){
+ const n=lots[i].price
+ pop(`<h2>确认取消这幅画？</h2>${pic(i)}${info(i)}
+ <div class="row entry">成交价<span>${money(n)}</span></div>
+ <div class="row entry">取消费 10%<span>− ${money(n/10)}</span></div>
+ <div class="row entry">原路退回<b>${money(n*.9)}</b></div>
+ ${third?'<p class="warn">这是连续第 3 次主动取消，确认后将暂停新出价 7 天。已接受的出价仍然有效。</p>':'<button onclick="cancelView('+i+',true)">查看第 3 次取消提示</button>'}
+ <button autofocus onclick="orderView(${i},1)">保留订单</button><button class="cta" onclick="orderView(${i},4)">确认取消并退回 ${money(n*.9)}</button>`)
+}
+function ledger(){
+ pop('<h2>逐幅核对</h2><small>订单样例 · 原始成交结果保留</small>'+lots.map((l,i)=>`<details><summary>${l.name}　${money(l.price)} · ${stages[i+1]}</summary>14:05　成交 · ${l.who}<br>14:06　${['已收全款','扣款失败，等待补款','已逾期，应收 '+money(l.price/10)][i]}<p><button onclick="fullRefund(${i})">异常处理</button></p></details>`).join(''))
+}
+function fullRefund(i){pop(info(i)+'主办方无法交付或作品描述不符时，全额原路退款，免取消费。<button class="cta" onclick="pop(\'退款处理中\')">确认全额退款 '+money(lots[i].price)+'</button>')}
+function tick(){document.querySelectorAll('[data-i]').forEach(el=>{
+ const i=+el.dataset.i,s=left(i)
+ el.textContent=stateLabel(i)||String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')
+ el.classList.toggle('urgent',running(i)&&s<=10)
+})
+document.querySelectorAll('[data-bid]').forEach(el=>{let i=+el.dataset.bid;el.disabled=!running(i)||!!mine(i);el.textContent=stateLabel(i)||(mine(i)?'你正在领先':'出价')})
+if($('confirmBid')&&!running(k)){$('confirmBid').disabled=true;$('confirmBid').textContent=stateLabel(k)||'已截拍'}
+ const ended=lots.filter((_,i)=>finished(i)).length
+ if(ended!==lastEnded){lastEnded=ended;render()}
+}
+let lastEnded=0
+function studio(){
+ pop(`<h2>作品库 · 添加作品</h2><div class="paper">封面和细节图 1–6 张 · 每张 ≤ 10 MB<input type=file multiple accept="image/jpeg,image/png,image/webp"></div>
+ <label>作品名<input value="橄榄林"></label><label>画家<input list="artists" value="文森特·梵高"></label>
+ <datalist id="artists"><option>文森特·梵高</option><option>乔治·修拉</option></datalist>
+ <details><summary>画家资料与归档</summary><label>简介<input value="荷兰画家"></label><label>介绍网址<input type="url" placeholder="https://"></label>
+ <button onclick="pop('请先从本场移除这幅作品，再归档。')">归档本作</button><button onclick="pop('已恢复至可选作品库')">恢复归档作品</button></details>
+ <label>尺寸（厘米）<input value="60 × 45"></label><label>创作年份<input value="1889"></label><label>材质<input value="布面油画"></label>
+ <label>作品介绍<input placeholder="选填"></label><label>起拍价 / 最低加价（CAD）<input value="800 / 50"></label>
+ <button class="cta" onclick="preview()">查看本场设置</button>`)
+}
+
+function preview(){
+ pop(`<h2>光与原野 · 场次设置</h2><small>按展示顺序排列 · 加元</small>
+ ${sequence.map((i,j)=>`<div class="entry">${lots[i].name}　<button ${j?'':'disabled'} onclick="moveLot(${j},-1)">↑</button><button ${j===2?'disabled':''} onclick="moveLot(${j},1)">↓</button>
+ <label>本场价格<input type="number" value="${lots[i].price}" min="1" onchange="if(this.checkValidity()&&this.value)lots[${i}].price=this.valueAsNumber"></label></div>`).join('')}
+ 初始时长<select id="duration"><option>3 分钟</option><option>5 分钟</option><option>10 分钟</option></select>
+ <button class="cta" onclick="mode.selectedIndex=1;box.close();show(0)">开放预览</button>
+ <button onclick="mode.selectedIndex=0;box.close();show(2)">撤回预览</button>
+ <button onclick="lots.forEach(l=>l.end=Date.now()+parseInt($('duration').value)*60000);mode.selectedIndex=0;box.close();show(2)">正式开拍</button>`)
+}
+function moveLot(j,d){
+ const duration=$('duration').selectedIndex
+ const item=sequence.splice(j,1)[0]
+ sequence.splice(j+d,0,item)
+ preview()
+ $('duration').selectedIndex=duration
+}
+
+function states(){pop('<h2>橄榄林 · 已成交</h2>CA$2,400 · 北辰<p>订单状态预览</p>'+['正在核对扣款 · 请勿重复支付','扣款失败 · 还剩 23:59:00 补全款，暂停新出价','逾期 · 应收 CA$240','退款处理中 · CA$2,160','退款失败 · 查看处理记录','连续取消第 3 幅 · 确认后暂停竞拍 7 天'].map(s=>'<p>'+s+'</p>').join('')+'<button class="cta" onclick="card()">更换付款方式</button>')}
+setInterval(()=>{if(tab===3&&spotlight>=0&&!paused&&!box.open){spotlight=(spotlight+1)%lots.length;render()}},10000)
+render();setInterval(tick,500)
+</script></html>

@@ -1,0 +1,13 @@
+accounts.sqlite3*
+.scratch/
+.env*
+*.sqlite*
+*.db
+*.pem
+*.pfx
+*.xml
+*.png
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
