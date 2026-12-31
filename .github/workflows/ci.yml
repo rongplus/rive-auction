@@ -1,0 +1,49 @@
+name: Auction CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install QA tools
+        run: python -m pip install -r requirements-qa.txt
+      - name: Check Python and JavaScript
+        run: |
+          ruff check --select F,I,E9 .
+          node --check app.js
+      - name: Run tests including Chrome and QR decoding
+        run: |
+          python -c "import playwright.sync_api, zxingcpp, PIL.Image"
+          python -m pytest -q --tb=short --show-capture=no
+      - name: Package verified application
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          git archive --format=zip --output=rive-auction.zip HEAD -- accounts.py auction.py payments.py qr.py index.html app.js style.css DT1945.jpg DT1946.jpg DT1947.jpg
+          unzip -t rive-auction.zip
+          sha256sum rive-auction.zip > rive-auction.zip.sha256
+      - name: Deliver private application package
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rive-auction-${{ github.sha }}
+          path: |
+            rive-auction.zip
+            rive-auction.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
