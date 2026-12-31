@@ -4,6 +4,7 @@ import pytest
 
 import accounts
 import auction as a
+import reminders
 
 
 def test_host_multi_tab(tmp_path, monkeypatch):
@@ -218,6 +219,27 @@ def test_relist_unsold(sale):
     assert len(run("read")["orders"]) == 2
 
 
+def test_subscription_and_changed_price(sale, monkeypatch):
+    run, clock = sale
+    monkeypatch.setattr(reminders, "allowed", lambda email: True)
+    sent = []
+    monkeypatch.setattr(reminders, "deliver", lambda *args: sent.append(args))
+    state = run("subscribe", 1, lot=1, enabled=True)
+    assert state["subscriptions"] == [1]
+    assert run("read", 2)["subscriptions"] == []
+    run("bid", 1, lot=1, amount=101, request="initial", expectedCount=0)
+    with pytest.raises(ValueError, match="重新确认"):
+        run("bid", 2, lot=1, amount=150, request="stale", expectedCount=0)
+    run("bid", 2, lot=1, amount=150, request="updated", expectedCount=1)
+    reminders.process(accounts.DB, clock[0])
+    assert len(sent) == 1 and sent[0][0] == "one@example.org"
+    clock[0] += 275
+    reminders.process(accounts.DB, clock[0])
+    reminders.process(accounts.DB, clock[0])
+    assert len(sent) == 2
+    assert run("subscribe", 1, lot=1, enabled=False)["subscriptions"] == []
+
+
 def test_preview_and_empty(tmp_path, monkeypatch):
     monkeypatch.setattr(accounts, "DB", tmp_path / "empty.db")
     accounts.init()
@@ -234,8 +256,17 @@ def test_preview_and_empty(tmp_path, monkeypatch):
         run("prepare", items=[1, 1], duration=3, title="test")
     run("prepare", items=[1], duration=3, title="test")
     assert a.run(None, "read", {})["lots"][0]["name"] == "A"
+    monkeypatch.delenv("RIVE_TEST", raising=False)
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    with pytest.raises(ValueError, match="付款"):
+        run("start")
+    with pytest.raises(ValueError, match="付款"):
+        run("prepare", items=[1], duration=3, title="test", start=True, public=True)
+    assert run("read")["stage"] == "preview"
+    monkeypatch.setenv("RIVE_TEST", "1")
     run("prepare", items=[], duration=3, title="test")
-    assert run("start")["stage"] == "ended"
+    with pytest.raises(ValueError):
+        run("start")
 
 
 def test_private_receipt_and_paged_history(sale):

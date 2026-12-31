@@ -119,6 +119,11 @@ def test_live_browser(tmp_path, monkeypatch):
             assert visitor.request.get(url + "image/1").status == 200
             visitor.wait_for_selector("article a")
             assert visitor.evaluate("document.body.scrollWidth<=innerWidth")
+            visitor.click(".save-art")
+            visitor.get_by_text("已收藏", exact=True).first.click()
+            visitor.reload()
+            visitor.wait_for_selector('.save-art[aria-pressed="true"]')
+            assert visitor.locator(".painting").count() == 1
             buyer = visit("#lot/1", 390)
             register(buyer, "bidder")
             stale = buyer.request.post(
@@ -162,6 +167,11 @@ def test_live_browser(tmp_path, monkeypatch):
             )
             visitor.click("article a")
             visitor.wait_for_selector("[data-bid]")
+            visitor.get_by_text("上墙尺寸", exact=True).click()
+            visitor.wait_for_selector(".scale-room img")
+            visitor.keyboard.press("Escape")
+            assert visitor.locator(".offer-bar").evaluate("el=>getComputedStyle(el).position==='fixed'")
+            assert visitor.evaluate("document.body.scrollWidth<=innerWidth")
             visitor.evaluate("showBids(1)")
             visitor.locator("dialog").get_by_text("bidder", exact=False).first.wait_for()
             visitor.keyboard.press("Escape")
@@ -233,6 +243,26 @@ def test_live_browser(tmp_path, monkeypatch):
             host.click("#edit .cta")
             host.get_by_text("追加到本场并开拍", exact=True).first.click()
             host.wait_for_selector(".entry time >> nth=1")
+            host.click(".danger")
+            host.click("dialog .cta")
+            host.wait_for_selector("[data-relist]")
+            assert host.locator("[data-relist]:checked").count() == 2
+            host.get_by_text("安排所选作品").click()
+            host.wait_for_selector("#setupLots")
+            assert host.locator("main .entry").count() == 2
+            assert host.locator("[data-relist]").count() == 0
+            monkeypatch.delenv("RIVE_TEST")
+            monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+            host.reload()
+            host.wait_for_selector("[data-relist]")
+            host.get_by_text("安排所选作品").click()
+            host.wait_for_selector("#setupLots")
+            assert host.get_by_text("保存并开拍", exact=True).is_disabled()
+            host.get_by_text("开放预览", exact=True).click()
+            visitor.goto(url)
+            visitor.wait_for_selector(".collection article >> nth=1")
+            assert visitor.locator(".collection article").count() == 2
+            assert visitor.evaluate("document.body.scrollWidth <= innerWidth")
             for page in [host, buyer, wall]:
                 assert page.evaluate("document.body.scrollWidth <= innerWidth")
             assert not errors

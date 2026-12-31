@@ -13,7 +13,7 @@ const clock = n => [Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).joi
 const stage = {draft:'准备中',preview:'预览中',live:'竞价中',ended:'全场结束'}
 const statusText = {refunding:'退款处理中',refund_failed:'退款失败 · 联系主办方',review:'待人工核对',sold:'已成交',unsold:'流拍',pending:'核对扣款中',paid:'已付款',failed:'待补款',late:'逾期',cancelled:'已取消 · 已退款',picked:'已取画',refunded:'已全额退款'}
 let state, user, offset=0, busy=false, connected=false, stamp='', pending=null
-let currentImage=0, timer, liveOnly=false, pageKey='', beforeLogin=null
+let currentImage=0, timer, galleryFilter='all', pageKey='', beforeLogin=null
 const now=()=>Date.now()/1000+offset
 const remaining=l=>Math.max(0,Math.ceil(l.end-now()))
 const lot=id=>state.lots.find(l=>l.id===Number(id))||state.orders.find(o=>o.lot===Number(id))?.artwork
@@ -96,10 +96,18 @@ function paymentNotice(){
  if(state.sandbox)return 'Stripe 测试环境，不会真实扣款。'
  return '未配置付款验证，买家无法出价，倒计时结束后作品将流拍。'
 }
+function auctionReady(){
+ return state.test||state.sandbox
+}
+function launchButton(){
+ if(!auctionReady())return '<p class="notice">付款验证未配置，正式开拍已暂停。可以先保存草稿或开放预览。</p><button class="cta" disabled>保存并开拍</button>'
+ return btn('保存并开拍','startSale()','cta')
+}
 function saleAction(l){
  if(l.archived)return ''
  const current=lot(l.id)
  if(current)return relistButton(current)||'<small>'+esc(statusText[current.status]||'已在本场')+'</small>'
+ if(state.stage==='live'&&!auctionReady())return '<small>付款未配置 · 暂停追加</small>'
  if(state.stage==='live')return btn('追加到本场并开拍','appendArtwork('+l.id+')','outline')
  if(state.stage==='ended')return btn('加入新场次','relist('+l.id+')','outline')
  return '<button class="outline" data-add-lot onclick="selectArtwork('+l.id+')">加入本场</button>'
@@ -139,6 +147,11 @@ function editArt(id){
  ${field('artist','画家姓名','text',true)}${field('profile','画家档案标记（同名时区分）')}${field('bio','画家介绍')}${field('link','画家介绍链接','url')}
  ${field('width','宽（厘米）','number',true)}${field('height','高（厘米）','number',true)}
  ${field('year','创作年份')}${field('material','材质')}${field('description','作品介绍')}
+ <fieldset><legend>看画与交付</legend>
+ <small>建议依次上传正面、签名、背面、画框、瑕疵和上墙图。请勿公开私人取画地址。</small>
+ ${field('frame','画框与装裱')}${field('signature','签名位置与背面标记')}${field('condition','品相及瑕疵')}
+ ${field('video','笔触视频链接（HTTPS）','url')}${field('pickup','自提城市、可取画时间与配送费用说明')}
+ </fieldset>
  ${field('price','起拍价 CAD','number',true)}${field('step','最低加价 CAD','number',true)}
  <button class="cta">保存作品</button></form>`)
  const form=$('edit')
@@ -185,14 +198,26 @@ function saleDraft(){
 function relistButton(l){
  return state.stage==='ended'&&l.status==='unsold'?btn('重新上架','relist('+l.id+')','outline'):''
 }
-function relist(id){
+function batchRelist(){
+ const choices=state.lots.filter(l=>l.status==='unsold'&&artwork(l.id)&&!artwork(l.id).archived)
+ if(!choices.length)return ''
+ return '<section class="notice"><h2>选择作品再拍</h2><p>按上次的起拍价和最低加价建立新场次，可在下一步调整。</p>'+
+ choices.map(l=>'<label><input type="checkbox" data-relist value="'+l.id+'" checked> '+esc(l.name)+' · '+money(l.price)+'</label>').join('')+
+ btn('安排所选作品','relistSelected()','outline')+'</section>'
+}
+function relistSelected(){
+ const ids=[...page.querySelectorAll('[data-relist]:checked')].map(el=>Number(el.value))
+ if(!ids.length)return toast('请先勾选要再拍的作品')
+ relist(ids[0],ids)
+}
+function relist(id,ids=[id]){
  const l=lot(id)||artwork(id)
- arrangement={...saleDraft(),items:[{id,price:l.price,step:l.step}],relist:true,title:'新场次 · '+l.name}
+ arrangement={...saleDraft(),items:ids.map(key=>{const a=lot(key)||artwork(key);return {id:key,price:a.price,step:a.step}}),relist:true,title:ids.length>1?'油画专场 · 再拍':('新场次 · '+l.name).slice(0,120)}
  if(route()==='setup')return render(true)
  location.hash='setup'
 }
 function setup(){
- if(state.stage==='ended'&&!arrangement?.relist)return '<h2>本场已结束</h2><p>选择新作品或流拍作品，安排下一场。</p>'+library()
+ if(state.stage==='ended'&&!arrangement?.relist)return '<h2>本场已结束</h2><p>选择新作品或流拍作品，安排下一场。</p>'+batchRelist()+library()
  if(state.stage==='live')return '<h2>本场竞价中</h2><p>可追加作品，已有作品的竞价条件已锁定。</p>'+library()
  if(!arrangement)arrangement=saleDraft()
  const d=arrangement
@@ -207,7 +232,7 @@ function setup(){
  <div>${i?btn('↑','move('+i+',-1)'):''}${i<d.items.length-1?btn('↓','move('+i+',1)'):''}${btn('移除','move('+i+',0)')}</div></div>`).join('')}
  <div class="tools">${btn('保存草稿','prepare(false)')}${btn('开放预览','prepare(true)')}${state.stage==='preview'?btn('撤回预览','send(&quot;withdraw&quot;,{version:state.version})'):''}</div>
  <p>开拍使用已保存的场次。所有在场作品将同时开始计时，价格与顺序随即锁定。</p>
- ${btn('保存并开拍','startSale()','cta')}`
+ ${launchButton()}`
 }
 function addLot(id){const {price,step}=artwork(id);arrangement.items.push({id,price,step});render(true)}
 function move(i,d){
@@ -221,6 +246,7 @@ async function prepare(open){
  render(true)
 }
 async function startSale(){
+ if(!auctionReady())return toast(paymentNotice())
  if(!arrangement.items.length)return toast('请先选择至少一幅作品')
  if(!confirm(paymentNotice()+'\n确认开拍 '+arrangement.items.length+' 幅作品？'))return
  await send('prepare',{...arrangement,public:true,start:true})
@@ -232,6 +258,7 @@ function hostPage(){
  return `<h1>${esc(state.title)} · ${stage[state.stage]}</h1>
  <p>竞价中 ${unfinished.length}　成交 ${state.lots.filter(l=>l.status==='sold').length}　流拍 ${state.lots.filter(l=>l.status==='unsold').length}</p>
  <div class="tools">${btn('总览','project(0)')}${btn(state.screen.paused?'继续轮播':'暂停轮播','pauseScreen()')}${btn('上一页','turn(-1)')}${btn('下一页','turn(1)')}</div>
+ ${state.stage==='ended'?batchRelist():''}
  ${state.lots.map(l=>listRow(l,true)+relistButton(l)+(state.screen.item===l.id?'<em>投屏中</em><div class="tools">'+l.images.map((s,i)=>btn('图 '+(i+1),'project('+l.id+','+(i+1)+')')).join('')+'</div>':'')).join('')}
  ${unfinished.length?btn('提前结束全场','stopDialog()','danger'):''}`
 }
@@ -267,12 +294,14 @@ function wall(){
 }
 function feature(id){if(state.host)project(id);else location.hash='lot/'+id}
 const notified=new Set()
+const extended=new Map()
+let watched=new Set()
 function tick(){
  if(!state)return
- const urgent=state.lots.filter(l=>(route()==='host'||l.mine.length&&!l.leading)&&l.status==='live'&&remaining(l)<=30&&remaining(l)>0)
+ const urgent=state.lots.filter(l=>(route()==='host'||l.mine.length||watched.has(l.id))&&l.status==='live'&&remaining(l)<=30&&remaining(l)>0)
  if(!box.open&&urgent.length&&route()!=='screen'){
   const l=urgent.find(x=>!notified.has(x.id+':'+x.end))
-  if(l){notified.add(l.id+':'+l.end);$('toast').innerHTML=esc(l.name)+(route()==='host'?' 即将截拍 ':' 已被超价 ')+money(l.current)+' <a href="#lot/'+l.id+'">去看看 ↗</a>';clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',6000)}
+  if(l){notified.add(l.id+':'+l.end);$('toast').innerHTML=esc(l.name)+(l.leading?' 你正在领先 · 即将截拍 ':l.mine.length?' 已被超价 · 即将截拍 ':' 即将截拍 ')+money(l.current)+' <a href="#lot/'+l.id+'">去看看 ↗</a>';clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',6000)}
  }
  document.querySelectorAll('[data-time]').forEach(el=>{
   const l=lot(el.dataset.time)
@@ -286,12 +315,16 @@ function tick(){
   el.disabled=!connected||!l||l.status!=='live'||!remaining(l)||l.leading
   el.textContent=!connected?'等待重连':!l?'已移除':statusText[l.status]||(l.status==='preview'?'等待开拍':!remaining(l)?'核对结果':l.leading?'你正在领先':'出价')
  })
- if($('confirmBid')&&lot($('confirmBid').dataset.id))quote()
+ if($('confirmBid')){
+  if(lot($('confirmBid').dataset.id))quote()
+  else box.close()
+ }
 }
 function render(force=false){
+ watched=new Set(savedLots())
  const [view,id]=route().split('/')
- const next=[route(),state.version,state.stage,state.method,state.until,state.streak,user?.email,state.host,
-  JSON.stringify(state.orders),JSON.stringify(state.screen),view==='screen'?displayPage():0,state.test].join('|')
+ const next=[route(),state.version,state.stage,state.method,state.until,state.streak,user?.email,state.host,state.sandbox,state.mailReady,
+  JSON.stringify(state.orders),JSON.stringify(state.subscriptions),JSON.stringify(state.screen),view==='screen'?displayPage():0,state.test].join('|')
  if(next===stamp&&!force)return tick()
  stamp=next
  document.body.className=view==='screen'?'wall':view==='lot'?'C':view==='list'||view==='host'?'B':''
@@ -310,6 +343,7 @@ function render(force=false){
  else if(view==='lot')page.innerHTML='<a href="#">← 本场全部作品</a>'+detail(lot(id))
  else if(view==='list')page.innerHTML='<h1>竞价表</h1>'+state.lots.map(l=>listRow(l)).join('')
  else page.innerHTML=gallery()+pendingArtworks()
+ if(state.host&&view==='gallery'&&state.stage==='ended')page.insertAdjacentHTML('afterbegin',batchRelist())
  if(state.host&&view!=='screen'&&view!=='library'&&view!=='admin'){
   page.insertAdjacentHTML('afterbegin','<div class="tools"><button class="cta" data-upload onclick="editArt()">＋ 上传作品</button><a href="#library">管理作品</a><a href="#setup">场次设置</a></div>')
  }
@@ -391,17 +425,23 @@ async function request(path,data){
 function applyState(next){
  const old=state
  state=next
+ if(next.stage!=='live')extended.clear()
  offset=state.now-Date.now()/1000
  connected=true
  $('offline').hidden=true
  if(old&&route().startsWith('lot/')&&!lot(route().split('/')[1]))toast('本作品已移出，返回全场')
  if(old&&old.stage==='preview'&&old.version!==next.version&&next.stage==='preview')toast('本场作品信息已更新')
+ if(old&&old.stage==='ended'&&['preview','live'].includes(next.stage)){
+  const back=next.lots.filter(l=>watched.has(l.id)&&old.lots.some(a=>a.id===l.id&&a.status==='unsold'))
+  if(back.length)toast('收藏作品重新上架：'+back.map(l=>l.name).join('、'))
+ }
  if(old&&old.stage==='live'){
   for(const l of state.lots){
    const prev=old.lots.find(x=>x.id===l.id)
-   if(prev&&prev.current!==l.current){
-    if(prev.leading&&!l.leading)toast(l.name+' 已被超价 · '+money(l.current))
-    else if(l.end>prev.end)toast(l.name+' 延时至 '+date(l.end))
+   if(prev&&prev.count!==l.count){
+    if(l.end>prev.end)extended.set(l.id,l.end)
+    if(prev.leading&&!l.leading)toast(l.name+' 已被超价 · '+money(l.current)+(l.end>prev.end?' · 已重新计时 3 分钟':''))
+    else if(l.end>prev.end&&(state.host||l.mine.length||watched.has(l.id)||route()==='lot/'+l.id))toast(l.name+' 收到新出价，重新计时 3 分钟 · '+date(l.end))
    }
   }
  }
@@ -412,6 +452,7 @@ function clearIdentity(){
  box.replaceChildren()
  pending=null
  user=null
+ galleryFilter='all'
  state=null
  page.replaceChildren()
  $('user').replaceChildren()
@@ -538,11 +579,15 @@ function togglePassword(b){
  b.textContent=input.type==='text'?'显示密码':'隐藏密码'
 }
 function enter(callback){beforeLogin=callback;auth()}
+function manageAlerts(){
+ modal('<h2>我的邮件提醒</h2><p>仅接收已订阅作品的超价、临近截拍和再拍提醒。</p>'+
+ (state.subscriptions||[]).map(id=>'<div class="row">'+esc(lot(id)?.name||'作品 #'+id)+btn('取消订阅','subscribe('+id+',false)')+'</div>').join(''))
+}
 function account(){
  modal(`<h2>${esc(user.name)}</h2>${esc(user.email)}
  <p>${state.until?'暂停出价至 '+date(state.until):'连续取消 '+state.streak+' 幅'}</p>
  ${btn('我的竞价','box.close();location.hash="mine"')}${btn('我的订单','box.close();location.hash="orders"')}
- ${btn('付款方式','payment()')}<hr>${btn('退出登录','signOut()')}`)
+ ${(state.subscriptions||[]).length?btn('我的邮件提醒','manageAlerts()'):''}${btn('付款方式','payment()')}<hr>${btn('退出登录','signOut()')}`)
 }
 async function signOut(){
  if(refreshing)await refreshing
@@ -576,12 +621,90 @@ async function bindMethod(id){
  if(id)bid(id)
 }
 function info(l){return `<small>LOT ${String(l.id).padStart(3,'0')}　/　${esc(l.artist)}</small><h2>${esc(l.name)}</h2>`}
-function pic(l,j=0){return `<img alt="${esc(l.name)}" src="${esc(l.images[j]||l.images[0])}" onclick="zoom(${l.id},${j})">`}
+function pic(l,j=0,interactive=true){return `<img alt="${esc(l.name)}" src="${esc(l.images[j]||l.images[0])}" ${interactive?'onclick="zoom('+l.id+','+j+')"':''}>`}
 function amount(l){
  const amountLabel=l.status==='sold'?'成交价':l.bids.length?'当前最高价':'起拍价'
  const leader=l.bids.length?esc(l.bids[0].name)+(l.status==='sold'?' 中标':' 领先'):'暂无出价'
  return `<div class="row"><span><small>${amountLabel}</small><br><b data-price="${l.id}">${money(l.current)}</b></span>
  <time data-time="${l.id}"></time></div><small>${leader}　·　最低加价 ${money(l.step)}</small>`
+}
+function savedKey(){
+ return 'rive.favorites.'+(user?.email||'guest')
+}
+function savedLots(){
+ let ids
+ try{ids=JSON.parse(localStorage.getItem(savedKey())||'[]')}
+ catch(error){
+  if(!(error instanceof SyntaxError||error.name==='SecurityError'))throw error
+  console.warn('收藏无法读取',error)
+  return []
+ }
+ return Array.isArray(ids)?ids.filter(Number.isSafeInteger):[]
+}
+function favorite(id){
+ const ids=new Set(savedLots())
+ if(ids.has(id))ids.delete(id)
+ else ids.add(id)
+ try{localStorage.setItem(savedKey(),JSON.stringify([...ids]))}
+ catch(error){
+  if(!['SecurityError','QuotaExceededError'].includes(error.name))throw error
+  return toast('浏览器未允许保存收藏，请检查存储设置')
+ }
+ render(true)
+ toast(ids.has(id)?'已收藏，作品再拍时可在本机查看':'已取消收藏')
+}
+function favoriteButton(l){
+ const saved=savedLots().includes(l.id)
+ return '<button class="save-art" aria-pressed="'+saved+'" onclick="favorite('+l.id+')">'+(saved?'♥ 已收藏':'♡ 收藏')+'</button>'
+}
+function paintingFacts(l){
+ return [l.width+' × '+l.height+' cm',l.material,l.year].filter(Boolean).map(esc).join(' · ')
+}
+function auctionLabel(l){
+ if(l.status==='live'&&extended.get(l.id)===l.end)return (l.leading?'你正在领先 · ':l.mine.length?'已被超价 · ':'')+'新出价延时至 '+date(l.end)
+ if(l.status==='live'){
+  if(l.leading)return '你正在领先'
+  if(l.mine.length)return '已被超价'
+  return l.count?l.count+' 次出价':'尚无人出价'
+ }
+ return statusText[l.status]||'开放预览'
+}
+function reminderButton(l){
+ if(state.host)return ''
+ if(!user)return btn('登录后设置提醒','enter(null)')
+ const on=(state.subscriptions||[]).includes(l.id)
+ if(!state.mailReady&&!on)return '<small>邮件提醒未启用 · 收藏后可在本机接收站内提醒</small>'
+ return btn(on?'关闭邮件提醒':'订阅超价、截拍和再拍邮件','subscribe('+l.id+','+!on+')','outline')
+}
+async function subscribe(id,enabled){
+ if(enabled&&!confirm('将本作品的超价、临近截拍与重新上架提醒发送到 '+user.email+'？邮件可能延迟。'))return
+ await send('subscribe',{lot:id,enabled})
+ render(true)
+ toast(enabled?'已订阅该作品':'已取消邮件提醒')
+}
+function showScale(id){
+ const l=lot(id)
+ const width=Math.max(300,l.width+30),height=Math.max(250,l.height+30)
+ modal(`<h2>上墙尺寸参考</h2>
+ <div class="scale-room" style="background-size:${5000/width}% 100%;aspect-ratio:${width}/${height}">
+ <img alt="${esc(l.name)}" src="${esc(l.images[0])}" style="width:${l.width/width*100}%;height:${l.height/height*100}%">
+ </div>
+ <p>画作 ${l.width} × ${l.height} cm · 墙面 ${width} × ${height} cm</p>
+ <small>按作品登记尺寸等比展示，灰色竖线每格 50 cm。画框以实拍为准。</small>`)
+}
+function handover(l){
+ return '<section class="notice"><strong>成交与取画</strong><p>'+esc(l.pickup||'自提城市和时间待主办方确认，请在出价前核实。')+
+ '</p>含税，免佣金。'+(state.shipping?'配送费用请于出价前核实。':'仅限自提。')+
+ '成交后未满 24 小时且取画前主动取消，收取成交价的 10%。</section>'
+}
+function buyerCard(l){
+ const href='#lot/'+l.id
+ return `<article class="painting">
+ <a href="${href}" class="cover">${pic(l,0,false)}</a>
+ <div class="row">${info(l)}${favoriteButton(l)}</div>
+ <small>${paintingFacts(l)}</small>${amount(l)}
+ <div class="row"><em>${auctionLabel(l)}</em><a class="view-art" href="${href}">${l.status==='live'&&!state.host?'查看并出价':'查看作品'} ↗</a></div>
+ </article>`
 }
 function tile(l,screen=false){
  return `<article>${pic(l)}${info(l)}${amount(l)}
@@ -606,7 +729,9 @@ async function showBids(id,personal=false,before){
  body.insertAdjacentHTML('beforeend',bidRows(result.rows))
  if(result.before)body.insertAdjacentHTML('beforeend',btn('更早记录','showBids('+id+','+personal+','+result.before+')','outline'))
 }
-function bidButton(l){return `<button class="cta" data-bid="${l.id}" onclick="bid(${l.id})">出价</button>`}
+function bidButton(l){
+ if(l.status==='live'&&!auctionReady())return '<button disabled class="cta">付款验证未配置 · 暂停出价</button>'
+ return `<button class="cta" data-bid="${l.id}" onclick="bid(${l.id})">出价</button>`}
 function zoom(id,j){
  const l=lot(id)
  modal(`<img class="zoom" src="${esc(l.images[j])}" onclick="box.close()">
@@ -634,23 +759,37 @@ function pendingArtworks(){
 }
 function gallery(){
  if(!state.lots.length)return opening()
- const items=state.lots.filter(l=>!liveOnly||l.status==='live')
+ const saved=savedLots()
+ const filters={all:'全部作品',live:'仅竞价中',saved:'已收藏',mine:'我参与的'}
+ const items=state.lots.filter(l=>galleryFilter==='all'||galleryFilter==='live'&&l.status==='live'||
+  galleryFilter==='saved'&&saved.includes(l.id)||galleryFilter==='mine'&&l.mine.length)
+ const last=lot(sessionStorage.getItem('rive.last'))
+ const resume=last&&state.lots.includes(last)?'<a href="#lot/'+last.id+'">继续看《'+esc(last.name)+'》 →</a>':''
  return `<div class="row"><div><small>RIVE　 /　 OIL PAINTINGS　 /　 CAD</small><h1>${esc(state.title)}</h1></div>
  <div><em>● ${stage[state.stage]}</em>　${state.lots.length} 件作品<br><small>含税自提　·　免佣金　·　免保证金</small></div></div>
- <div class="tools">${btn('全部作品','filterLots(false)',liveOnly?'':'on')}${btn('仅竞价中','filterLots(true)',liveOnly?'on':'')}<a href="#list">竞价表 ↗</a></div>
- ${items.length?'<div class="grid">'+items.map(l=>tile(l)).join('')+'</div>':'<p>暂无可展示的作品。</p>'}`
+ <div class="tools filters">${Object.entries(filters).map(([key,label])=>btn(label,'filterLots(&quot;'+key+'&quot;)',galleryFilter===key?'on':'')).join('')}<a href="#list">竞价表 ↗</a>${resume}</div>
+ ${state.stage==='ended'?'<p class="notice">本场已结束 · 收藏流拍作品，重新上架时可在「已收藏」中查看。</p>':''}
+ ${items.length?'<div class="grid collection">'+items.map(buyerCard).join('')+'</div>':'<p>当前筛选没有作品。</p>'+btn('查看全部作品','filterLots(&quot;all&quot;)','outline')}`
 }
-function filterLots(flag){liveOnly=flag;render(true)}
+function filterLots(flag){galleryFilter=flag;render(true)}
 function detail(l,screen=false){
  if(!l)return '<h2>该作品已移出或尚未开放</h2><a href="#">返回本场 →</a>'
+ if(!screen)sessionStorage.setItem('rive.last',l.id)
  const index=screen?(state.screen.item?state.screen.image-1:0):currentImage
  const j=Math.min(index,l.images.length-1)
  return `<div class="split"><section>${pic(l,j)}
- ${screen?'':`<div class="tools">${l.images.map((src,n)=>btn('<img class="thumb" src="'+esc(src)+'" alt="细节 '+(n+1)+'">','photoIndex('+n+')',n===j?'on':'')).join('')}${btn('放大看画','zoom('+l.id+','+j+')')}</div>`}</section>
- <aside>${info(l)}${amount(l)}${screen?qr(l):bidButton(l)}
+ ${screen?'':`<div class="tools">${l.images.map((src,n)=>btn('<img class="thumb" src="'+esc(src)+'" alt="细节 '+(n+1)+'">','photoIndex('+n+')',n===j?'on':'')).join('')}${btn('放大看画','zoom('+l.id+','+j+')')}${btn('上墙尺寸','showScale('+l.id+')')}</div>`}</section>
+ <aside>${info(l)}
+ ${screen?'':`<div class="row">${favoriteButton(l)}${l.link?'<a href="'+esc(l.link)+'" target="_blank" rel="noopener noreferrer">画家介绍 ↗</a>':''}</div>
+ <p>${paintingFacts(l)}</p>
+ ${[['画框',l.frame],['签名',l.signature],['品相',l.condition]].filter(pair=>pair[1]).map(([key,value])=>'<p>'+key+' · '+esc(value)+'</p>').join('')}
+ ${l.video?'<a href="'+esc(l.video)+'" target="_blank" rel="noopener noreferrer">观看笔触视频 ↗</a>':''}`}
+ ${screen?amount(l)+qr(l):`<div class="offer-bar">${amount(l)}
+ <small>${l.status==='live'?'最低可出 '+money(l.minimum):auctionLabel(l)}</small>${bidButton(l)}</div>${reminderButton(l)}${handover(l)}`}
+
  <details open><summary>出价记录（${l.count}）</summary>${bidRows(l.bids)}${screen?'':btn('全部记录','showBids('+l.id+')')}</details>
- ${screen?'':`<details><summary>作品资料及画家</summary>${l.width} × ${l.height} cm　${esc(l.material)}　${esc(l.year)}<p>${esc(l.description)}</p>${esc(l.bio)}
- ${l.link?'<a href="'+esc(l.link)+'" target="_blank" rel="noopener noreferrer">画家介绍 ↗</a>':''}</details>
+ ${screen?'':`<details><summary>作品资料及画家</summary><p>${esc(l.description)}</p>${esc(l.bio)}
+</details>
  <details><summary>竞价规则</summary>每幅独立计时，最后 3 分钟有效出价后该画重新计时 3 分钟。主办方可提前结束全场。出价不可撤回。建议价为现价增加 10% 向上取整且满足最低加价。中标按含税成交价立即扣款，自提免佣金。</details>`}
  </aside></div>`
 }
@@ -660,12 +799,14 @@ function bid(id){
  const l=lot(id)
  if(!l||l.status!=='live'||!remaining(l)||!connected||l.leading)return toast('请核对当前竞价状态')
  if(state.host)return toast('主办方不能参与竞拍')
- if(!state.method||!state.test&&!state.sandbox)return payment(id)
+ if(!auctionReady())return toast(paymentNotice())
+ if(!state.method)return payment(id)
  if(state.until>now()||state.orders.some(o=>['failed','late'].includes(o.status)))return modal('暂停新出价，请查看账户与订单。<a href="#orders" onclick="box.close()">我的订单</a>')
  modal(`${pic(l)}${info(l)}<time data-time="${id}"></time>
- <div id="minimum"></div><label>出价金额 CAD<input id="offer" inputmode="numeric" required type="number" value="${l.suggested}" max="999999999" oninput="quote()"></label>
+ <div id="minimum"></div><div id="priceChanged" role="alert" hidden></div><label>出价金额 CAD<input id="offer" inputmode="numeric" required type="number" value="${l.suggested}" max="999999999" oninput="quote()"></label>
  <div class="tools">${btn('使用最低价','useAmount(false)')}${btn('更新建议价','useAmount(true)')}</div>
- <p id="terms"></p><button id="confirmBid" data-id="${id}" class="cta" onclick="submitOffer()"></button>`)
+ ${handover(l)}<p id="terms"></p><button id="confirmBid" data-id="${id}" class="cta" onclick="submitOffer()"></button>`)
+ $('confirmBid').dataset.count=l.count
  tick()
 }
 function useAmount(suggested){
@@ -675,19 +816,29 @@ function useAmount(suggested){
 }
 function quote(){
  const button=$('confirmBid'),l=lot(button.dataset.id),input=$('offer'),n=input.valueAsNumber
+ const changed=Number(button.dataset.count)!==l.count
+ $('priceChanged').hidden=!changed
+ $('priceChanged').textContent=changed?'当前价格已更新，请核对后重新确认。':''
  input.min=l.minimum
  $('minimum').textContent='当前 '+money(l.current)+' · 最低可出 '+money(l.minimum)
  button.disabled=!connected||!remaining(l)||l.status!=='live'||l.leading||!input.checkValidity()||!!pending
  $('terms').textContent=!connected?'离线中，暂停提交':pending?'正在核对上一笔出价':l.leading?'你正在领先':!remaining(l)?'已截拍':!input.checkValidity()?'请填写达到最低要求的整数金额':
  '中标立即扣取 '+money(n)+' · 测试方式 '+state.method+'。取画前且成交后未满 24 小时主动取消，收取 '+money(n/10)+'，原路退回 '+money(n*.9)+'。'
- button.textContent='确认出价 '+(n?money(n):'')
+ button.textContent=(changed?'按新价格确认出价 ':'确认出价 ')+(n?money(n):'')
 }
 async function submitOffer(){
  if(pending||$('confirmBid').disabled)return
+ const reviewed=$('confirmBid').dataset.count
  if(refreshing)await refreshing
+ if(!$('confirmBid')||!lot($('confirmBid').dataset.id))return toast('该作品已移出')
+ if(reviewed!==String(lot($('confirmBid').dataset.id).count)){
+  $('confirmBid').dataset.count=lot($('confirmBid').dataset.id)?.count
+  quote()
+  return toast('价格已变化，请重新核对')
+ }
  if(!connected||busy||!$('confirmBid')||$('confirmBid').disabled)return toast('竞价状态已更新，请重新确认')
  const id=+$('confirmBid').dataset.id
- pending={lot:id,amount:$('offer').valueAsNumber,request:crypto.randomUUID()}
+ pending={lot:id,expectedCount:Number(reviewed),amount:$('offer').valueAsNumber,request:crypto.randomUUID()}
  // Persist the receipt before transport so a refresh cannot lose an in-flight request.
  sessionStorage.setItem('checkBid',JSON.stringify({...pending,email:user.email}))
  quote()

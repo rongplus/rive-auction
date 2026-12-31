@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 import accounts
 import payments
+import reminders
 
 DAY = 86400
 DELIVERY_ACTIONS = {"ready", "pickup", "address", "ship", "receive"}
@@ -44,6 +45,9 @@ def init():
             CREATE TABLE IF NOT EXISTS sale(id INTEGER PRIMARY KEY, title TEXT, duration INTEGER,
                 stage TEXT, version INTEGER, screen TEXT, changed REAL);
             INSERT OR IGNORE INTO sale VALUES(1,'油画专场',3,'draft',0,'{}',0);
+            CREATE TABLE IF NOT EXISTS alerts(
+                email TEXT, lot INTEGER, previous TEXT, leading INTEGER,
+                warned REAL, retry REAL DEFAULT 0, PRIMARY KEY(email,lot));
             CREATE TABLE IF NOT EXISTS lots(id INTEGER PRIMARY KEY, data TEXT, pos INTEGER,
                 end REAL, status TEXT, price INTEGER, leader TEXT);
             CREATE TABLE IF NOT EXISTS past_lots(round INTEGER, lot INTEGER, data TEXT,
@@ -137,9 +141,12 @@ def save(db, data, stage):
     art = {k: field(data, k) for k in ("name", "artist")}
     for k in ("width", "height", "price", "step"):
         art[k] = number(data.get(k))
-    for k in ("year", "material", "profile", "bio", "link", "description"):
+    for k in ("frame", "signature", "condition", "pickup", "video", "year", "material", "profile", "bio", "link", "description"):
         art[k] = field(data, k, 2000, False)
     require(art["price"] + art["step"] <= 999999999, "请降低起拍价或加价幅度")
+    if art["video"]:
+        video = urlsplit(art["video"])
+        require(video.scheme == "https" and video.hostname, "视频链接必须使用 HTTPS")
     if art["link"]:
         url = urlsplit(art["link"])
         require(url.scheme in ("https", "http") and url.hostname, "画家网址必须是 HTTP 或 HTTPS")
@@ -180,6 +187,7 @@ def prepare(db, data):
     duration = data.get("duration")
     require(isinstance(items, list) and type(duration) is int and duration in (3, 5, 10), "场次设置错误")
     title = field(data, "title")
+    db.execute("UPDATE alerts SET previous='unsold',leading=0,warned=NULL WHERE lot IN (SELECT id FROM lots WHERE status='unsold')")
     db.execute("DELETE FROM lots")
     for pos, item in enumerate(items):
         ident = number(item.get("id") if isinstance(item, dict) else item)
@@ -264,7 +272,12 @@ def bid(db, email, data, stamp):
     require(lot["leader"] != email, "你已经领先")
     art = json.loads(lot["data"])
     minimum = lot["price"] + art["step"] if lot["price"] else art["price"]
+    if "expectedCount" in data:
+        count = db.execute("SELECT count(*) FROM bids WHERE lot=?", (ident,)).fetchone()[0]
+        require(data["expectedCount"] == count,
+            "已有新出价，请核对价格并重新确认")
     require(amount >= minimum, f"价格已更新，最低 CA${minimum}")
+    db.execute("UPDATE alerts SET leading=1 WHERE lot=? AND email=?", (ident, email))
     db.execute(
         "INSERT INTO bids(lot,email,amount,stamp,request) VALUES(?,?,?,?,?)",
         (ident, email, amount, stamp, req),
@@ -456,6 +469,8 @@ def view(db, email, host, stamp, since=None, check=None):
         ).fetchone()
         state["receipt"] = dict(row) if row else None
     state["sandbox"] = payments.enabled()
+    state["mailReady"] = bool(email and not host and reminders.allowed(email))
+    state["subscriptions"] = [r[0] for r in db.execute("SELECT lot FROM alerts WHERE email=?", (email,))]
     state["shipping"] = os.getenv("RIVE_SHIPPING") == "1"
     state["screen"] = json.loads(sale["screen"])
     if sale["stage"] == "draft" and not host:
@@ -564,6 +579,25 @@ def run(user, op, data):
             require(
                 data.get("version", sale["version"]) == sale["version"], "场次已更新，请重载后核对再操作"
             )
+        if op in ("start", "append") or (op == "prepare" and data.get("start") is True):
+            require(testing() or payments.enabled(), "付款验证未配置，请先开放预览。")
+        if op == "start":
+            require(db.execute("SELECT 1 FROM lots").fetchone(), "请至少选择一幅作品")
+        if op == "subscribe":
+            ident = number(data.get("lot"))
+            require(not host and type(data.get("enabled")) is bool, "请使用买家账号选择提醒")
+            if data["enabled"]:
+                require(reminders.allowed(email), "邮箱尚未获准接收提醒")
+                require(stage != "draft", "作品未公开")
+                current = one(db, "SELECT status,leader FROM lots WHERE id=?", ident)
+                db.execute(
+                    "INSERT OR IGNORE INTO alerts(email,lot,previous,leading) VALUES(?,?,?,?)",
+                    (email, ident, current["status"], int(current["leader"] == email)),
+                )
+            else:
+                db.execute("DELETE FROM alerts WHERE email=? AND lot=?", (email, ident))
+            db.execute("UPDATE revisions SET rev=hex(randomblob(16)) WHERE id=1")
+            return view(db, email, host, stamp)
         if op == "save":
             save(db, data, stage)
         elif op == "archive":

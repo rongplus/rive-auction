@@ -34,7 +34,7 @@ jobs:
       - name: Package verified application
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
-          git archive --format=zip --output=rive-auction.zip HEAD -- accounts.py auction.py payments.py qr.py index.html app.js style.css DT1945.jpg DT1946.jpg DT1947.jpg
+          git archive --format=zip --output=rive-auction.zip HEAD -- accounts.py auction.py payments.py reminders.py qr.py index.html app.js style.css DT1945.jpg DT1946.jpg DT1947.jpg
           unzip -t rive-auction.zip
           sha256sum rive-auction.zip > rive-auction.zip.sha256
       - name: Deliver private application package

@@ -20,6 +20,7 @@ from urllib.parse import unquote
 import auction
 import payments
 import qr
+import reminders
 
 ROOT = Path(__file__).resolve().parent
 DB = Path(os.environ.get("RIVE_DB", ROOT / "accounts.sqlite3"))
@@ -301,6 +302,8 @@ def serve(port):
                 logging.exception("支付状态核对失败")
             time.sleep(0.5)
 
+    if os.getenv("RIVE_SMTP_HOST"):
+        threading.Thread(target=reminders.worker, args=(DB,), daemon=True).start()
     threading.Thread(target=timer, daemon=True).start()
     if payments.enabled():
         threading.Thread(target=payment_worker, daemon=True).start()
